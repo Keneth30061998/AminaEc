@@ -1,6 +1,7 @@
 import 'package:amina_ec/src/pages/user/Register/register_controller.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -185,6 +186,21 @@ class _RegisterPageState extends State<RegisterPage> {
       child: TextField(
         controller: controller,
         keyboardType: inputType,
+        textCapitalization: inputType == TextInputType.name
+            ? TextCapitalization.characters
+            : TextCapitalization.none,
+        inputFormatters: inputType == TextInputType.name
+            ? [
+          TextInputFormatter.withFunction((anterior, nuevo) {
+            final contieneCaracterInvalido =
+            RegExp(r'[^a-zA-ZñÑ]').hasMatch(nuevo.text);
+
+            if (contieneCaracterInvalido) return anterior;
+
+            return nuevo.copyWith(text: nuevo.text.toUpperCase());
+          }),
+        ]
+            : null,
         style: GoogleFonts.poppins(),
         decoration: InputDecoration(
           labelText: label,
