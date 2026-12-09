@@ -11,6 +11,7 @@ import '../../../../models/response_api.dart';
 import '../../../../models/user.dart';
 import '../../../../providers/users_provider.dart';
 import '../Info/user_profile_info_controller.dart';
+import '../../../../components/Compress/image_compress_util.dart';
 
 class UserProfileUpdateController extends GetxController {
   User user = User.fromJson(GetStorage().read('user'));
@@ -36,58 +37,80 @@ class UserProfileUpdateController extends GetxController {
     phoneController.text = user.phone ?? '';
   }
 
-  void updateProfile(BuildContext context) async {
-    String name = nameController.text;
-    String lastname = lastnameController.text;
-    String ci = ciController.text;
-    String phone = phoneController.text;
+  Future<void> updateProfile(BuildContext context) async {
+    final name = nameController.text;
+    final lastname = lastnameController.text;
+    final ci = ciController.text;
+    final phone = phoneController.text;
 
-    if (isValidForm(name, lastname, ci, phone)) {
-      //Para usar progress dialog
-      ProgressDialog progressDialog = ProgressDialog(context: context);
-      progressDialog.show(max: 100, msg: 'Actualizando Usuario...');
+    if (!isValidForm(name, lastname, ci, phone)) return;
 
-      User myUser = User(
-        id: user.id,
-        name: name,
-        lastname: lastname,
-        ci: ci,
-        phone: phone,
-        //enviar el session token
-        session_token: user.session_token,
-      );
+    final myUser = User(
+      id: user.id,
+      name: name,
+      lastname: lastname,
+      ci: ci,
+      phone: phone,
+      session_token: user.session_token,
+    );
 
-      if (imageFile == null) {
-        ResponseApi responseApi = await usersProvider.update(myUser);
-        //print('Response Api Update : ${responseApi.data}');
-        if (responseApi.success == true) {
-          //almacernar en sesion los cambios
-          GetStorage().write('user', responseApi.data);
-          userProfileInfoController.user.value =
-              User.fromJson(GetStorage().read('user'));
-          progressDialog.close();
-        }
+    final selectedImage = imageFile;
+    final progressDialog = ProgressDialog(context: context);
+    progressDialog.show(max: 100, msg: 'Actualizando usuario...');
+
+    var title = 'Error';
+    var message = 'No se pudo confirmar la actualización del perfil.';
+
+    try {
+      final ResponseApi responseApi;
+
+      if (selectedImage == null) {
+        responseApi = await usersProvider.update(myUser);
       } else {
-        Stream stream = await usersProvider.updateWithImage(myUser, imageFile!);
-        stream.listen((res) {
-          //print('Respuesta cruda: $res');
-          progressDialog.close();
+        final imageToUpload = await ImageCompressUtil.compress(
+          input: selectedImage,
+        );
 
-          ResponseApi responseApi = ResponseApi.fromJson(json.decode(res));
+        final stream = await usersProvider.updateWithImage(myUser, imageToUpload);
+        final body = await stream.join();
+        final decoded = jsonDecode(body);
 
-          //print('Response Api Update : ${responseApi.data}');
-          Get.snackbar('Registro', responseApi.message ?? '');
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Se esperaba un objeto JSON.');
+        }
 
-          if (responseApi.success == true) {
-            GetStorage().write('user', responseApi.data);
-            userProfileInfoController.user.value =
-                User.fromJson(GetStorage().read('user') ?? {});
-          } else {
-            Get.snackbar('Registro Fallido E2', responseApi.message ?? '');
-          }
-        });
+        responseApi = ResponseApi.fromJson(decoded);
       }
+
+      if (responseApi.success == true) {
+        final data = responseApi.data;
+        if (data is! Map<String, dynamic>) {
+          throw const FormatException('Faltan los datos del perfil actualizado.');
+        }
+
+        final updatedUser = User.fromJson(data);
+        await GetStorage().write('user', data);
+        user = updatedUser;
+        userProfileInfoController.user.value = updatedUser;
+
+        imageFile = null;
+        update();
+
+        title = 'Perfil actualizado';
+        message = responseApi.message ?? 'Tus cambios se guardaron.';
+      } else {
+        message = responseApi.message ?? message;
+      }
+    } on FormatException {
+      message = 'El servidor devolvió una respuesta inesperada. '
+          'Vuelve a abrir el perfil para comprobar los cambios.';
+    } catch (error) {
+      debugPrint('[AMINA][updateProfile] errorType=${error.runtimeType}');
+    } finally {
+      progressDialog.close();
     }
+
+    Get.snackbar(title, message);
   }
 
   //metodo de validacion de campos

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:amina_ec/src/models/class_rating_report.dart';
 import 'package:amina_ec/src/models/response_api.dart';
 import 'package:amina_ec/src/providers/class_rating_provider.dart';
-import 'package:excel/excel.dart';
+import 'package:excel_plus/excel_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';

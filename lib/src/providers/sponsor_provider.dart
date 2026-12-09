@@ -1,4 +1,3 @@
-// lib/src/providers/sponsor_provider.dart
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,32 +9,36 @@ import 'package:path/path.dart';
 import '../environment/environment.dart';
 import '../models/sponsor.dart';
 import '../models/user.dart';
+import '../utils/multipart_result.dart';
 
 class SponsorProvider extends GetConnect {
   User userSession = User.fromJson(GetStorage().read('user') ?? {});
 
-  /// Construye URL base respetando si Environment.API_URL ya tiene o no la barra final.
   String _buildBaseUrl(String path) {
     final base = Environment.API_URL ?? '';
+
     if (base.endsWith('/')) {
       return '$base$path';
-    } else {
-      return '$base/$path';
     }
+
+    return '$base/$path';
   }
 
-  /// Base completa para sponsors (ej: https://apiv1.pruebasinventario.com/api/sponsors)
   String get _baseSponsorsUrl => _buildBaseUrl('api/sponsors');
 
-  /// Mantengo tu método original (para uso admin/listados sin filtro)
+  // Listar todos los sponsors.
   Future<List<Sponsor>> getAll() async {
-    final uri = Uri.parse('$_baseSponsorsUrl/getAll');
-    final response = await get(uri.toString(), headers: {
-      'Content-Type': 'application/json',
-      'Authorization': userSession.session_token ?? ''
-    });
+    final response = await get(
+      '$_baseSponsorsUrl/getAll',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': userSession.session_token ?? '',
+      },
+    );
 
-    if (response.statusCode == 401) return [];
+    if (response.statusCode == 401) {
+      return [];
+    }
 
     try {
       final List<dynamic> list = response.body['data'] ?? [];
@@ -45,15 +48,23 @@ class SponsorProvider extends GetConnect {
     }
   }
 
-  /// NUEVO: Obtener sponsors dependiendo del rol (target)
+  // Listar sponsors por público: student, coach o both.
   Future<List<Sponsor>> getAllByTarget(String targetRole) async {
-    final uri = Uri.parse('$_baseSponsorsUrl/getAll?target=$targetRole');
-    final response = await get(uri.toString(), headers: {
-      'Content-Type': 'application/json',
-      'Authorization': userSession.session_token ?? ''
-    });
+    final uri = Uri.parse('$_baseSponsorsUrl/getAll').replace(
+      queryParameters: {'target': targetRole},
+    );
 
-    if (response.statusCode == 401) return [];
+    final response = await get(
+      uri.toString(),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': userSession.session_token ?? '',
+      },
+    );
+
+    if (response.statusCode == 401) {
+      return [];
+    }
 
     try {
       final List<dynamic> list = response.body['data'] ?? [];
@@ -63,84 +74,66 @@ class SponsorProvider extends GetConnect {
     }
   }
 
-  /// Crear sponsor con imagen (multipart/form-data)
+  // Registrar un sponsor con imagen.
   Future<Stream<String>> createWithImage(Sponsor sponsor, File image) async {
     final uri = Uri.parse('$_baseSponsorsUrl/createWithImage');
     final request = http.MultipartRequest('POST', uri);
 
     request.headers['Authorization'] = userSession.session_token ?? '';
-    request.fields['sponsor'] = json.encode(sponsor.toJson());
+    request.fields['sponsor'] = jsonEncode(sponsor.toJson());
 
-    request.files.add(http.MultipartFile(
-      'image',
-      http.ByteStream(image.openRead().cast()),
-      await image.length(),
-      filename: basename(image.path),
-    ));
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'image',
+        image.path,
+        filename: basename(image.path),
+      ),
+    );
 
     final response = await request.send();
-
-    if (response.statusCode != 200 && response.statusCode != 201) {
-      final bodyStr = await response.stream.bytesToString();
-      throw Exception(
-          'Error creando sponsor: status=${response.statusCode}, body=$bodyStr');
-    }
-
-    return response.stream.transform(utf8.decoder);
+    return confirmMultipartResult(response);
   }
 
-  /// Actualizar sponsor con imagen
+  // Actualizar un sponsor con imagen.
   Future<Stream<String>> updateWithImage(Sponsor sponsor, File image) async {
     final uri = Uri.parse('$_baseSponsorsUrl/updateWithImage');
     final request = http.MultipartRequest('PUT', uri);
 
     request.headers['Authorization'] = userSession.session_token ?? '';
-    request.fields['sponsor'] = json.encode(sponsor.toJson());
+    request.fields['sponsor'] = jsonEncode(sponsor.toJson());
 
-    request.files.add(http.MultipartFile(
-      'image',
-      http.ByteStream(image.openRead().cast()),
-      await image.length(),
-      filename: basename(image.path),
-    ));
+    request.files.add(
+      await http.MultipartFile.fromPath(
+        'image',
+        image.path,
+        filename: basename(image.path),
+      ),
+    );
 
     final response = await request.send();
-
-    if (response.statusCode != 200 && response.statusCode != 201) {
-      final bodyStr = await response.stream.bytesToString();
-      throw Exception(
-          'Error actualizando sponsor (imagen): status=${response.statusCode}, body=$bodyStr');
-    }
-
-    return response.stream.transform(utf8.decoder);
+    return confirmMultipartResult(response);
   }
 
-  /// Actualizar sponsor sin imagen (JSON)
+  // Actualizar un sponsor sin imagen.
   Future<http.Response> updateWithoutImage(Sponsor sponsor) async {
-    final uri = Uri.parse('$_baseSponsorsUrl/update');
-    final res = await http.put(
-      uri,
+    return http.put(
+      Uri.parse('$_baseSponsorsUrl/update'),
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': userSession.session_token ?? ''
+        'Authorization': userSession.session_token ?? '',
       },
-      body: json.encode(sponsor.toJson()),
+      body: jsonEncode(sponsor.toJson()),
     );
-
-    return res;
   }
 
-  /// Eliminar sponsor
+  // Eliminar un sponsor.
   Future<http.Response> deleteSponsor(String id) async {
-    final uri = Uri.parse('$_baseSponsorsUrl/delete/$id');
-    final res = await http.delete(
-      uri,
+    return http.delete(
+      Uri.parse('$_baseSponsorsUrl/delete/$id'),
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': userSession.session_token ?? ''
+        'Authorization': userSession.session_token ?? '',
       },
     );
-
-    return res;
   }
 }

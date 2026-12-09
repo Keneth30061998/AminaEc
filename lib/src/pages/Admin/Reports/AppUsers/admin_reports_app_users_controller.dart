@@ -4,7 +4,7 @@ import 'package:amina_ec/src/models/response_api.dart';
 import 'package:amina_ec/src/models/user.dart';
 import 'package:amina_ec/src/providers/admin_users_provider.dart';
 import 'package:amina_ec/src/utils/color.dart';
-import 'package:excel/excel.dart' hide Border;
+import 'package:excel_plus/excel_plus.dart' hide Border;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';

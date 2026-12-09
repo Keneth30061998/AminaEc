@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:amina_ec/src/models/attendance_result.dart';
 import 'package:amina_ec/src/providers/attendance_provider.dart';
-import 'package:excel/excel.dart';
+import 'package:excel_plus/excel_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';

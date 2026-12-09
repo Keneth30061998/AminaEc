@@ -170,8 +170,8 @@ class UserProfileUpdatePage extends StatelessWidget {
       width: MediaQuery.of(context).size.width * 0.77,
       height: 50,
       child: FloatingActionButton.extended(
-        onPressed: () {
-          return con.updateProfile(context);
+        onPressed: () async{
+          await con.updateProfile(context);
         },
         label: Text(
           'Guardar',
